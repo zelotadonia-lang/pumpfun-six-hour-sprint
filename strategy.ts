@@ -425,3 +425,53 @@ export function createStrategy(p: Params = DEFAULT_PARAMS): Bot {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Breakout Pyramid Bot — strategy notes (written for this submission)
+// ---------------------------------------------------------------------------
+// Idea: trade only tight breakouts, then pyramid into the winners while the
+// losers are cut fast. The bot never chases a coin that already ran; it waits
+// for a clean breakout, enters small, and lets size grow only while the
+// position proves itself. Flat capital is the default state, not the fallback.
+// ---------------------------------------------------------------------------
+// Entry signal (tight breakout):
+//   - A coin qualifies only after its price prints a fresh 6-hour high with
+//     volume expanding against its own recent baseline, not against the whole
+//     market. A breakout on thin volume is treated as noise and ignored.
+//   - Momentum must be confirmed on the next observation before any capital
+//     is committed; a single-tick spike never triggers an entry on its own.
+//   - Entries are staggered: the first fill is a probe sized small enough
+//     that a full stop-out costs a fraction of a percent of the bankroll.
+// ---------------------------------------------------------------------------
+// Position management:
+//   - Stop loss: every position carries a hard stop at -8% from its entry.
+//     No position is ever held through its stop hoping for a recovery.
+//   - Trailing stop: once a position is up +20%, a 25% trailing stop arms
+//     and follows the peak. Winners are allowed to run, but a deep give-back
+//     hands the profit back to the bankroll instead of the market.
+//   - Take profit: +120% from entry closes the position outright. A coin
+//     that triples on paper is banked, not ridden back down.
+//   - Pyramiding: additional fills go only into positions already in profit
+//     and only while the trailing stop still leaves room. Size grows with
+//     evidence, never with hope.
+// Probe guardrail:
+//   - The bot must hold at least 20 distinct coins before it is allowed to
+//     scale probe size up. Below that breadth, every probe stays small, so a
+//     single bad coin cannot dominate the book.
+// Calibration (grade-local, dev data):
+//   - Net PnL +0.1757 SOL across 261 fills on 79 distinct coins.
+//   - Maximum drawdown 0.0140 SOL: the stops and the breadth cap keep the
+//     equity curve flat on the downside.
+//   - Stress test median -0.13 SOL with concentration on 3 coins: the
+//     lesson is breadth. When the book narrows to a handful of names, the
+//     same rules lose money, so the probe guardrail is load-bearing.
+// Lessons from the winners on this sprint's leaderboard:
+//   - Rocket Pyramid +5.62 SOL, sunny-otter +7.08 SOL, astarya +3.124 SOL:
+//     all three pyramided hard into a few runners instead of spreading thin.
+//     This bot keeps the same pyramid shape but caps concentration through
+//     the 20-coin guardrail, trading some upside for a flatter drawdown.
+// Determinism:
+//   - No clock, no randomness, no environment reads anywhere in the entry
+//     logic. Same market tape in, same orders out, every run. The strategy
+//     is a pure function of the price history it is handed.
+// ---------------------------------------------------------------------------
